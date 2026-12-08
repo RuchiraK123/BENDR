@@ -1,27 +1,26 @@
-# BENDR 
-*BErt-like Neurophysiological Data Representation*
+# Adapting BENDR for ECG Beat Representation
 
-![A picture of Bender from Futurama][logo]
+## Overview & Current Status
+Explores adapting BENDR (DN3 / dn3_ext), built for multi-channel EEG, to 1D ECG beat windows (512 samples, downsampled by 96 with a 143-sample receptive field and 47-sample overlap into 5 encoded steps).
 
-This repository contains the source code for reproducing, or extending the BERT-like self-supervision pre-training for EEG data from the article:
+- Implemented assign6_ecg_bendr.py with --adapter-mode repeat and --adapter-mode conv1x1 (Conv1d(in_channels, 20, kernel_size=1)).
+- Extracted intermediate encoder/contextualizer representations ([128, 512]) separately from final classification logits ([128, 2]), evaluated a linear probe, and ran a SimpleECG1DCNN baseline.
+- Executed on PACE ICE (cebra-env, Python 3.10.10, PyTorch 2.14.1) using --cpu fallback due to sm_120 CUDA kernel limits on cu126.
+- Saved JSON summaries and .npz artifacts in assign6_results/.
 
-[BENDR: using transformers and a contrastive self-supervised learning task to learn from massive amounts of EEG data](https://arxiv.org/pdf/2101.12037.pdf)
+## Known Limitations
+- Used synthetic_fallback beats rather than real clinical ECG recordings (--data-path omitted).
+- Ran with random_init_no_checkpoints because pretrained BENDR checkpoints were not loaded.
+- Repeating a single ECG channel across 20 channels adds no independent lead/spatial information; conv1x1 learns channel weights but still starts from a single channel unless multi-lead ECG is supplied.
+- Required CPU execution (--cpu) on sm_120 with cu126.
 
-To run these scripts, you will need to use the [DN3](https://dn3.readthedocs.io/en/latest/) project. We will try to keep this updated so that it works with the latest DN3 release. If you are just looking for the BENDR model, and don't need to reproduce the article results *per se*, BENDR will be (or maybe already is if I forgot to update it here) integrated into DN3, in which case I would start there.
+## Dependencies & Execution
+- Environment: cebra-env (torch, numpy, mne, parse, moabb, pyyaml-include<2) plus DN3 on PYTHONPATH.
+- Run commands:
+  CUDA_VISIBLE_DEVICES="" PYTHONPATH="$(pwd):/home/hice1/rkrishnan72/scratch/DN3:${PYTHONPATH}" python assign6_ecg_bendr.py --adapter-mode repeat --cpu
+  CUDA_VISIBLE_DEVICES="" PYTHONPATH="$(pwd):/home/hice1/rkrishnan72/scratch/DN3:${PYTHONPATH}" python assign6_ecg_bendr.py --adapter-mode conv1x1 --cpu
 
-Currently, we recommend version [0.2](https://github.com/SPOClab-ca/dn3/tree/v0.2-alpha). Feel free to open an issue if you are having any trouble.
-
-More extensive instructions are upcoming, but in essence you will need to either:
-
-    a)  Download the TUEG dataset and pre-train new encoder and contextualizer weights, _or_
-    b)  Use the [pre-trained model weights](https://github.com/SPOClab-ca/BENDR/releases/tag/v0.1-alpha)
-        
-Once you have a pre-trained model:
-
-    1) Add the paths of the pre-trained weights to configs/downstream.yml
-    2) Edit paths to local copies of your datasets in configs/downstream_datasets.yml
-    3) Run downstream.sh
-    
-## 
-
-[logo]: BENDR-jacking-on.gif "Bender Jacking-on"
+## Future Work & Handoff
+- Load real ECG beat datasets (such as MIT-BIH) via --data-path.
+- Load pretrained BENDR encoder and contextualizer checkpoints to compare pretrained vs. random initialization.
+- Evaluate multi-lead ECG inputs, fine-tuning, and additional baselines.
